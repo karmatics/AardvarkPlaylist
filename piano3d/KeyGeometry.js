@@ -769,97 +769,169 @@ class KeyGeometry {
   }
 
   createWhiteKeyGeometry(dim, leftCutout = 0, rightCutout = 0) {
-    const shape = new THREE.Shape();
     const w = dim.whiteKeyWidth !== undefined ? dim.whiteKeyWidth : 1.0;
     const hw = w / 2;
-    const cornerR =
-      dim.whiteCornerRadius !== undefined ? dim.whiteCornerRadius : 0.1;
+    const cornerR = dim.whiteCornerRadius !== undefined ? dim.whiteCornerRadius : 0.1;
     const gap = dim.keyGap !== undefined ? dim.keyGap : 0.05;
-    const bevelR =
-      dim.whiteBevelRadius !== undefined ? dim.whiteBevelRadius : 0.02;
+    const bevelR = dim.whiteBevelRadius !== undefined ? dim.whiteBevelRadius : 0.02;
 
     const blackBaseLength = dim.baseLength !== undefined ? dim.baseLength : 4.0;
     const z_back = -blackBaseLength / 2;
     const z_front =
       z_back +
       blackBaseLength +
-      (dim.whiteKeyLengthExtension !== undefined
-        ? dim.whiteKeyLengthExtension
-        : 2.0);
-
-    // The cutout extends slightly past the black key by the gap amount
+      (dim.whiteKeyLengthExtension !== undefined ? dim.whiteKeyLengthExtension : 2.0);
     const z_cut = z_back + blackBaseLength + gap;
 
-    // Compensate for ExtrudeGeometry's outward bevel expansion by insetting the 2D shape
-    const e_back = z_back + bevelR;
-    const e_front = z_front - bevelR;
-    const e_left = -hw + bevelR;
-    const e_right = hw - bevelR;
-    const e_cut = z_cut + bevelR;
+    const buildProfile = (inset, frontSetback, useCornerR) => {
+      const sh = new THREE.Shape();
+      const e_back = z_back + inset;
+      const e_front = z_front - inset - frontSetback;
+      const e_left = -hw + inset;
+      const e_right = hw - inset;
+      const e_cut = z_cut + inset;
 
-    const e_leftCut = leftCutout > 0 ? -hw + leftCutout + bevelR : e_left;
-    const e_rightCut = rightCutout > 0 ? hw - rightCutout - bevelR : e_right;
+      const e_leftCut = leftCutout > 0 ? -hw + leftCutout + inset : e_left;
+      const e_rightCut = rightCutout > 0 ? hw - rightCutout - inset : e_right;
+      const effR = useCornerR ? Math.max(0, cornerR - inset) : 0;
 
-    const effCornerR = Math.max(0, cornerR - bevelR);
+      if (leftCutout > 0) {
+        sh.moveTo(e_leftCut, e_back);
+        sh.lineTo(e_leftCut, e_cut);
+        sh.lineTo(e_left, e_cut);
+      } else {
+        sh.moveTo(e_left, e_back);
+      }
 
-    // Back Left
-    if (leftCutout > 0) {
-      shape.moveTo(e_leftCut, e_back);
-      shape.lineTo(e_leftCut, e_cut);
-      shape.lineTo(e_left, e_cut);
-    } else {
-      shape.moveTo(e_left, e_back);
-    }
+      if (effR > 0) {
+        sh.lineTo(e_left, e_front - effR);
+        sh.quadraticCurveTo(e_left, e_front, e_left + effR, e_front);
+      } else {
+        sh.lineTo(e_left, e_front);
+      }
 
-    // Front Left with optional corner radius
-    if (effCornerR > 0) {
-      shape.lineTo(e_left, e_front - effCornerR);
-      shape.quadraticCurveTo(e_left, e_front, e_left + effCornerR, e_front);
-    } else {
-      shape.lineTo(e_left, e_front);
-    }
+      if (effR > 0) {
+        sh.lineTo(e_right - effR, e_front);
+        sh.quadraticCurveTo(e_right, e_front, e_right, e_front - effR);
+      } else {
+        sh.lineTo(e_right, e_front);
+      }
 
-    // Front Right with optional corner radius
-    if (effCornerR > 0) {
-      shape.lineTo(e_right - effCornerR, e_front);
-      shape.quadraticCurveTo(e_right, e_front, e_right, e_front - effCornerR);
-    } else {
-      shape.lineTo(e_right, e_front);
-    }
+      if (rightCutout > 0) {
+        sh.lineTo(e_right, e_cut);
+        sh.lineTo(e_rightCut, e_cut);
+        sh.lineTo(e_rightCut, e_back);
+      } else {
+        sh.lineTo(e_right, e_back);
+      }
 
-    // Back Right
-    if (rightCutout > 0) {
-      shape.lineTo(e_right, e_cut);
-      shape.lineTo(e_rightCut, e_cut);
-      shape.lineTo(e_rightCut, e_back);
-    } else {
-      shape.lineTo(e_right, e_back);
-    }
+      sh.lineTo(leftCutout > 0 ? e_leftCut : e_left, e_back);
+      return sh;
+    };
 
-    // Close the shape
-    if (leftCutout > 0) {
-      shape.lineTo(e_leftCut, e_back);
-    } else {
-      shape.lineTo(e_left, e_back);
-    }
+    const totalHeight = dim.whiteKeyHeight !== undefined ? dim.whiteKeyHeight : 0.5;
+    const topLipH = Math.min(totalHeight, Math.max(0.18, bevelR * 2 + 0.05));
+    const needsSkirt = totalHeight > topLipH + 0.04;
 
-    const height = dim.whiteKeyHeight !== undefined ? dim.whiteKeyHeight : 0.5;
-
-    // Depth is reduced by 2*bevelR to maintain exact total height after top and bottom bevels are added
-    const extGeo = new THREE.ExtrudeGeometry(shape, {
-      depth: Math.max(0.001, height - bevelR * 2),
+    // 1. Crisp beveled overhanging keytop lip (flush at Y = 0)
+    const lipShape = buildProfile(bevelR, 0, true);
+    const lipGeo = new THREE.ExtrudeGeometry(lipShape, {
+      depth: Math.max(0.001, topLipH - bevelR * 2),
       bevelEnabled: bevelR > 0,
       bevelSize: bevelR,
       bevelThickness: bevelR,
-      bevelSegments: 3,
+      bevelSegments: 3
     });
+    lipGeo.rotateX(Math.PI / 2);
+    lipGeo.translate(0, -bevelR, 0);
 
-    // Rotate to lie flat and shift down so top is exactly flush at Y=0
-    extGeo.rotateX(Math.PI / 2);
-    extGeo.translate(0, -bevelR, 0);
+    if (!needsSkirt) {
+      return lipGeo;
+    }
 
-    return extGeo;
+    // 2. Recessed unrounded vertical under-body skirt extending deep into the keybed
+    const frontSetback = dim.whiteLipSetback !== undefined ? dim.whiteLipSetback : 0.14;
+    const skirtInset = 0.014;
+    const skirtTopY = -(topLipH - bevelR * 0.65);
+    const skirtDepth = Math.max(0.02, totalHeight + skirtTopY);
+    const skirtShape = buildProfile(skirtInset, frontSetback, false);
+    const skirtGeo = new THREE.ExtrudeGeometry(skirtShape, {
+      depth: skirtDepth,
+      bevelEnabled: false
+    });
+    skirtGeo.rotateX(Math.PI / 2);
+    skirtGeo.translate(0, skirtTopY, 0);
+
+    const merged = this._mergeSimpleGeometries(lipGeo, skirtGeo);
+    lipGeo.dispose();
+    skirtGeo.dispose();
+    return merged;
+  }
+  _mergeSimpleGeometries(geoA, geoB) {
+    const a = geoA.index ? geoA.toNonIndexed() : geoA;
+    const b = geoB.index ? geoB.toNonIndexed() : geoB;
+    const posA = a.attributes.position.array;
+    const posB = b.attributes.position.array;
+    const normA = a.attributes.normal ? a.attributes.normal.array : null;
+    const normB = b.attributes.normal ? b.attributes.normal.array : null;
+    const uvA = a.attributes.uv ? a.attributes.uv.array : null;
+    const uvB = b.attributes.uv ? b.attributes.uv.array : null;
+
+    const merged = new THREE.BufferGeometry();
+    const pos = new Float32Array(posA.length + posB.length);
+    pos.set(posA, 0);
+    pos.set(posB, posA.length);
+    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+
+    if (normA && normB) {
+      const norm = new Float32Array(normA.length + normB.length);
+      norm.set(normA, 0);
+      norm.set(normB, normA.length);
+      merged.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    } else {
+      merged.computeVertexNormals();
+    }
+
+    if (uvA && uvB) {
+      const uv = new Float32Array(uvA.length + uvB.length);
+      uv.set(uvA, 0);
+      uv.set(uvB, uvA.length);
+      merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+
+    if (a !== geoA) a.dispose();
+    if (b !== geoB) b.dispose();
+    return merged;
   }
 
+  createBlackKeySkirtGeometry(dim) {
+    const bw = dim.baseWidth !== undefined ? dim.baseWidth : 0.66;
+    const bl = dim.baseLength !== undefined ? dim.baseLength : 4.0;
+    const hw = bw * 0.5 - 0.008;
+    const zBack = -bl * 0.5 + 0.006;
+    const zFront = bl * 0.5 - 0.006;
+    const r = Math.min(hw * 0.85, dim.frontBaseRadius !== undefined ? dim.frontBaseRadius : 0.04);
+
+    const sh = new THREE.Shape();
+    sh.moveTo(-hw, zBack);
+    sh.lineTo(-hw, zFront - r);
+    sh.quadraticCurveTo(-hw, zFront, -hw + r, zFront);
+    sh.lineTo(hw - r, zFront);
+    sh.quadraticCurveTo(hw, zFront, hw, zFront - r);
+    sh.lineTo(hw, zBack);
+    sh.lineTo(-hw, zBack);
+
+    const totalH = dim.whiteKeyHeight !== undefined ? dim.whiteKeyHeight : 0.5;
+    const skirtDepth = Math.max(0.15, totalH * 0.92);
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: skirtDepth,
+      bevelEnabled: false,
+      curveSegments: 5
+    });
+    // Orient straight downward from Y = +0.012 down into the keybed
+    geo.rotateX(Math.PI / 2);
+    geo.translate(0, 0.012, 0);
+    return geo;
+  }
 }
 

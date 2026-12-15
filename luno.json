@@ -68,6 +68,8 @@
     "UITools.js",
     "KeyCommandHandler.js",
     "PopupBox.js",
+    "MidiInputHandler.js",
+    "PianoPerformanceKit.js",
     "VideoPlayer.js",
     "ThreeJSLoader.js",
     "sound_engines/InstrumentSounds.js",
@@ -79,39 +81,32 @@
   "styles": [
     "css/youTubePlayer.css"
   ],
-  "processedCountSinceCheckpoint": 0,
-  "changedMethods": {
-    "css/youTubePlayer.css": "2026-09-08T01:46:09.467Z",
-    "js/PlaybackController.js": "2026-11-08T03:07:35.290Z",
-    "js/ui/SettingsDialogUI.js": "2026-09-08T01:46:09.467Z",
-    "piano3d/Piano3DApp.js": "2026-09-08T01:46:09.467Z",
-    "js/CoopManager.js": "2026-09-29T04:01:18.530Z",
-    "js/YouTubePlayer.js": "2026-10-13T04:51:49.612Z",
-    "glowtunes/js/GlowTunesPlayer.js": "2026-10-13T04:51:49.612Z",
-    "Luno/luno.json": "2026-09-19T00:14:03.596Z",
-    "Luno/docs/LunoRuntimeStringifier.js": "2026-09-19T00:14:03.596Z",
-    "Luno/core/LunoServer.js": "2026-09-19T00:14:03.596Z",
-    "Library/LunoLoader.js": "2026-09-19T00:14:03.596Z",
-    "Luno/LunoPatchLog.html": "2026-09-19T00:14:37.595Z",
-    "AardvarkExtension/install.html": "2026-09-29T03:28:09.450Z",
-    "js/ui/WelcomeDialogUI.js": "2026-10-04T05:09:20.229Z",
-    "AardvarkExtension/src/App.js": "2026-10-23T02:47:20.120Z",
-    "AardvarkExtension/config.js": "2026-09-29T04:01:18.530Z",
-    "AardvarkExtension/content/PlayerBridge.js": "2026-09-29T04:01:18.530Z",
-    "AardvarkExtension/manifest.json": "2026-09-29T04:01:18.530Z",
-    "glowtunes/js/VideoEventQueue.js": "2026-10-06T06:43:43.370Z",
-    "js/ui/AdvancedToolsUI.js": "2026-10-06T06:43:43.370Z",
-    "Library/VideoPlayer.js": "2026-11-08T03:07:35.290Z",
-    "js/AppStateManager.js": "2026-11-08T03:07:35.290Z",
-    "Luno/app/LunoZipExporter.js": "2026-10-23T02:47:20.120Z",
-    "Luno/app/ClientAppUI.js": "2026-10-23T02:47:20.120Z",
-    "Luno/app/LunoProjectTemplates.js": "2026-10-23T02:47:20.120Z",
-    "Library/SidePanel.js": "2026-10-31T06:54:29.119Z",
-    "Library/UITools.js": "2026-10-31T06:54:29.119Z",
-    "Library/KeyCommandHandler.js": "2026-10-31T06:54:29.119Z",
-    "Library/PopupBox.js": "2026-10-31T06:54:29.119Z",
-    "js/ui/HeaderControlsUI.js": "2026-11-08T03:07:35.290Z"
-  },
-  "lastCheckpointTime": "2026-11-08T03:37:08.459Z",
-  "pendingCheckpointDescription": "Clean working tree"
+  "visibilitySets": {
+    "piano3d-only": {
+      "description": "Focused 3D Piano keyboard geometry, visuals & standalone app (no playlist/YouTube bloat)",
+      "trimMode": "public",
+      "files": [
+        "AardvarkPlaylist/luno.json",
+        "AardvarkPlaylist/piano3d/Piano3DApp.js",
+        "AardvarkPlaylist/piano3d/KeyGeometry.js",
+        "AardvarkPlaylist/piano3d/KeyVisuals.js:public",
+        "AardvarkPlaylist/piano3d/utils/GeometryUtils3d.js",
+        "AardvarkPlaylist/piano3d/utils/OrbitPivotControls.js:skeleton"
+      ]
+    },
+    "glowtunes-piano-light": {
+      "description": "Piano3D + GlowTunes YouTube-sync playback glue (skeletons for heavy visuals; pull internals on demand)",
+      "trimMode": "public",
+      "files": [
+        "AardvarkPlaylist/luno.json",
+        "AardvarkPlaylist/piano3d/Piano3DApp.js:public",
+        "AardvarkPlaylist/piano3d/KeyGeometry.js:public",
+        "AardvarkPlaylist/glowtunes/js/GlowTunesPlayer.js:public",
+        "AardvarkPlaylist/js/GlowTunesKeys.js:public",
+        "AardvarkPlaylist/js/PianoRollController.js:public",
+        "AardvarkPlaylist/js/YouTubePlayer.js:skeleton",
+        "AardvarkPlaylist/glowtunes/js/VideoEventQueue.js:skeleton"
+      ]
+    }
+  }
 }

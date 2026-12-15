@@ -26,282 +26,297 @@ class SettingsDialogUI {
   }
 
   toggleQuickSettingsDropdown(btnEl) {
-        if (this._quickSettingsDropdown) {
-          this.closeQuickSettingsDropdown();
-          return;
-        }
-
-        this._qsBackdrop = makeElement('div', {
-          style: {
-            position: 'absolute',
-            top: '0',
-            left: '0',
-            width: '100%',
-            height: '100%',
-            zIndex: '99998',
-            cursor: 'default',
-          },
-          onmousedown: (e) => {
-            e.stopPropagation();
+          if (this._quickSettingsDropdown) {
             this.closeQuickSettingsDropdown();
-          },
-        });
-        this.player.rootElement.appendChild(this._qsBackdrop);
-
-        const container = makeElement('div', {
-          className: 'qs-dropdown',
-          style: {
-            position: 'absolute',
-            zIndex: '99999',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            padding: '15px',
-            background: 'rgba(25, 25, 25, 0.98)',
-            border: '1px solid #444',
-            borderRadius: '6px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
-            width: '280px',
-          },
-        });
-
-        const rect = btnEl.getBoundingClientRect();
-        const parentRect = this.player.rootElement.getBoundingClientRect();
-
-        container.style.top = `${rect.bottom - parentRect.top + 5}px`;
-        container.style.left = `${Math.max(10, rect.right - parentRect.left - 280)}px`;
-
-        // 1. Piano Style Selector (3D / Minimal / None)
-        const currentStyle = this.player.state.settings.keyboardStyle || '3d';
-        const styleRow = makeElement('div', {
-          style: 'display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;',
-        });
-        const styleSelect = makeElement('select', {
-          style: 'background:#111; color:#00f2fe; border:1px solid #444; font-size:10px; padding:3px 6px; border-radius:3px; cursor:pointer;',
-          onchange: (e) => {
-            this.player.setDisplayMode(e.target.value);
-            this.closeQuickSettingsDropdown();
+            return;
           }
-        }, [
-          makeElement('option', { value: '3d', selected: currentStyle === '3d' }, '🎹 3D Piano'),
-          makeElement('option', { value: '2d', selected: currentStyle === '2d' }, '🎼 Minimal Piano'),
-          makeElement('option', { value: 'none', selected: currentStyle === 'none' }, '🚫 No Piano')
-        ]);
-        styleRow.append(
-          makeElement('span', { style: 'font-size:10px; color:#ccc; font-weight:bold;' }, 'Piano Style:'),
-          styleSelect
-        );
-        container.append(styleRow);
 
-        // 2. Environment Map Reflections Toggle
-        const app3d = this.player.piano3DApp;
-        const envRow = makeElement('label', {
-          style: 'display:flex; align-items:center; gap:6px; font-size:10px; color:#ccc; cursor:pointer; font-weight:bold; margin-bottom:4px;',
-        });
-        const envChk = makeElement('input', {
-          type: 'checkbox',
-          checked: app3d ? !!app3d.useEnvironmentMap : false,
-          style: 'cursor:pointer; margin:0;',
-          onchange: async (e) => {
-            if (app3d) {
-              app3d.useEnvironmentMap = e.target.checked;
-              if (e.target.checked) {
-                const localHdr = './assets/venice_sunset_1k.hdr';
-                const cdnHdr = 'https://raw.githubusercontent.com/mrdoob/three.js/r128/examples/textures/equirectangular/venice_sunset_1k.hdr';
-                if (app3d.app && typeof app3d.app.loadEnvironment === 'function') {
-                  try {
-                    await app3d.app.loadEnvironment(localHdr);
-                  } catch(err) {
-                    try { await app3d.app.loadEnvironment(cdnHdr); } catch(err2) {}
+          this._qsBackdrop = makeElement('div', {
+            style: {
+              position: 'absolute',
+              top: '0',
+              left: '0',
+              width: '100%',
+              height: '100%',
+              zIndex: '99998',
+              cursor: 'default',
+            },
+            onmousedown: (e) => {
+              e.stopPropagation();
+              this.closeQuickSettingsDropdown();
+            },
+          });
+          this.player.rootElement.appendChild(this._qsBackdrop);
+
+          const container = makeElement('div', {
+            className: 'qs-dropdown',
+            style: {
+              position: 'absolute',
+              zIndex: '99999',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              padding: '15px',
+              background: 'rgba(25, 25, 25, 0.98)',
+              border: '1px solid #444',
+              borderRadius: '6px',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+              width: '280px',
+            },
+          });
+
+          const rect = btnEl.getBoundingClientRect();
+          const parentRect = this.player.rootElement.getBoundingClientRect();
+
+          container.style.top = `${rect.bottom - parentRect.top + 5}px`;
+          container.style.left = `${Math.max(10, rect.right - parentRect.left - 280)}px`;
+
+          const currentStyle = this.player.state.settings.keyboardStyle || '3d';
+          const styleRow = makeElement('div', {
+            style: 'display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;',
+          });
+          const styleSelect = makeElement('select', {
+            style: 'background:#111; color:#00f2fe; border:1px solid #444; font-size:10px; padding:3px 6px; border-radius:3px; cursor:pointer;',
+            onchange: (e) => {
+              this.player.setDisplayMode(e.target.value);
+              this.closeQuickSettingsDropdown();
+            }
+          }, [
+            makeElement('option', { value: '3d', selected: currentStyle === '3d' }, '🎹 3D Piano'),
+            makeElement('option', { value: '2d', selected: currentStyle === '2d' }, '🎼 Minimal Piano'),
+            makeElement('option', { value: 'none', selected: currentStyle === 'none' }, '🚫 No Piano')
+          ]);
+          styleRow.append(
+            makeElement('span', { style: 'font-size:10px; color:#ccc; font-weight:bold;' }, 'Piano Style:'),
+            styleSelect
+          );
+          container.append(styleRow);
+
+          const app3d = this.player.piano3DApp;
+          const envRow = makeElement('label', {
+            style: 'display:flex; align-items:center; gap:6px; font-size:10px; color:#ccc; cursor:pointer; font-weight:bold; margin-bottom:4px;',
+          });
+          const envChk = makeElement('input', {
+            type: 'checkbox',
+            checked: app3d ? !!app3d.useEnvironmentMap : false,
+            style: 'cursor:pointer; margin:0;',
+            onchange: async (e) => {
+              if (app3d) {
+                app3d.useEnvironmentMap = e.target.checked;
+                if (e.target.checked) {
+                  const localHdr = (typeof ThreeJSLoader !== 'undefined' && ThreeJSLoader.resolveAppUrl ? ThreeJSLoader.resolveAppUrl('Assets/hdr/venice_sunset_1k.hdr') : '/Assets/hdr/venice_sunset_1k.hdr');
+                  const cdnHdr = 'https://raw.githubusercontent.com/mrdoob/three.js/r128/examples/textures/equirectangular/venice_sunset_1k.hdr';
+                  if (app3d.app && typeof app3d.app.loadEnvironment === 'function') {
+                    try {
+                      await app3d.app.loadEnvironment(localHdr);
+                    } catch(err) {
+                      try { await app3d.app.loadEnvironment(cdnHdr); } catch(err2) {}
+                    }
+                  }
+                } else {
+                  if (app3d.app && typeof app3d.app.clearEnvironment === 'function') {
+                    app3d.app.clearEnvironment();
                   }
                 }
-              } else {
-                if (app3d.app && typeof app3d.app.clearEnvironment === 'function') {
-                  app3d.app.clearEnvironment();
+              }
+            }
+          });
+          envRow.append(envChk, makeElement('span', {}, '🌍 Environment Reflections'));
+          container.append(envRow);
+
+          const getGeoVal = (prop, fallback) => {
+            const gs =
+              this.player.gt?.pianoVisuals?.geometrySettings ||
+              this.player.state.geometry ||
+              {};
+            return gs[prop] !== undefined ? gs[prop] : fallback;
+          };
+
+          const refreshGeo = () => {
+            if (this.player._saveGeometry) this.player._saveGeometry();
+            const gs =
+              this.player.gt?.pianoVisuals?.geometrySettings ||
+              this.player.state.geometry;
+
+            const pv = this.player.gt?.pianoVisuals;
+            if (pv) {
+              pv.updateLayout();
+
+              if (pv.actionBar && pv.actionBar.recalculateLayout) {
+                const wPct = (gs.customWidth || 100) / 100;
+                pv.actionBar.recalculateLayout(gs.w || window.innerWidth * wPct);
+              }
+
+              if (this.player.gt.videoPlayer && this.player.gt.videoPlayer.isReady) {
+                const accTime = this.player.gt.videoPlayer.getAccurateTime();
+                if (accTime) {
+                  pv.setTime(accTime.time * 1000, 0, true);
                 }
               }
             }
-          }
-        });
-        envRow.append(envChk, makeElement('span', {}, '🌍 Environment Reflections'));
-        container.append(envRow);
-
-        const getGeoVal = (prop, fallback) => {
-          const gs =
-            this.player.gt?.pianoVisuals?.geometrySettings ||
-            this.player.state.geometry ||
-            {};
-          return gs[prop] !== undefined ? gs[prop] : fallback;
-        };
-
-        const refreshGeo = () => {
-          if (this.player._saveGeometry) this.player._saveGeometry();
-          const gs =
-            this.player.gt?.pianoVisuals?.geometrySettings ||
-            this.player.state.geometry;
-
-          const pv = this.player.gt?.pianoVisuals;
-          if (pv) {
-            pv.updateLayout();
-
-            if (pv.actionBar && pv.actionBar.recalculateLayout) {
-              const wPct = (gs.customWidth || 100) / 100;
-              pv.actionBar.recalculateLayout(gs.w || window.innerWidth * wPct);
+            if (this.player.piano3DApp && this.player.piano3DApp.app) {
+              this.player.piano3DApp.alignTo2D(gs);
             }
-
-            if (this.player.gt.videoPlayer && this.player.gt.videoPlayer.isReady) {
-              const accTime = this.player.gt.videoPlayer.getAccurateTime();
-              if (accTime) {
-                pv.setTime(accTime.time * 1000, 0, true);
-              }
-            }
-          }
-          if (this.player.piano3DApp && this.player.piano3DApp.app) {
-            this.player.piano3DApp.alignTo2D(gs);
-          }
-        };
-
-        const setGeoVal = (prop, v) => {
-          if (this.player.gt?.pianoVisuals?.geometrySettings) {
-            this.player.gt.pianoVisuals.geometrySettings[prop] = v;
-          }
-          if (this.player.state.geometry) {
-            this.player.state.geometry[prop] = v;
-          } else {
-            this.player.state.geometry = { [prop]: v };
-          }
-          refreshGeo();
-        };
-
-        const mkSlider = (label, getVal, setVal, min, max, step) => {
-          const row = makeElement('div', {
-            style: 'display:flex; align-items:center; gap:8px;',
-          });
-          const lbl = makeElement(
-            'div',
-            {
-              style: 'flex:0 0 80px; font-size:10px; color:#ccc; font-weight:bold;',
-            },
-            label
-          );
-          const sl = makeElement('input', {
-            type: 'range',
-            min,
-            max,
-            step,
-            value: getVal(),
-            style: 'flex:1; cursor:pointer; height:4px;',
-          });
-
-          const is2d = this.player.state.settings.keyboardStyle === '2d';
-          if (is2d && (label === 'Rotate Y' || label === 'Rotate Z')) {
-              sl.disabled = true;
-              sl.style.opacity = '0.3';
-              sl.style.cursor = 'not-allowed';
-          }
-
-          const valEl = makeElement(
-            'div',
-            {
-              style:
-                'flex:0 0 35px; font-size:10px; color:#4a90e2; text-align:right; font-family:monospace;',
-            },
-            Number(getVal()).toFixed(step < 1 ? 2 : 0)
-          );
-
-          sl.oninput = () => {
-            const v = parseFloat(sl.value);
-            setVal(v);
-            valEl.textContent = v.toFixed(step < 1 ? 2 : 0);
           };
 
-          const poll = () => {
-              if (!sl.isConnected) return;
-              const actual = getVal();
-              if (actual !== undefined && Math.abs(actual - parseFloat(sl.value)) > 0.001) {
-                  sl.value = actual;
-                  valEl.textContent = actual.toFixed(step < 1 ? 2 : 0);
-              }
-              setTimeout(poll, 250);
+          const setGeoVal = (prop, v) => {
+            if (this.player.gt?.pianoVisuals?.geometrySettings) {
+              this.player.gt.pianoVisuals.geometrySettings[prop] = v;
+            }
+            if (this.player.state.geometry) {
+              this.player.state.geometry[prop] = v;
+            } else {
+              this.player.state.geometry = { [prop]: v };
+            }
+            refreshGeo();
           };
-          setTimeout(poll, 250);
 
-          row.append(lbl, sl, valEl);
-          return row;
-        };
+          const mkSlider = (label, getVal, setVal, min, max, step) => {
+            const row = makeElement('div', {
+              style: 'display:flex; align-items:center; gap:8px;',
+            });
+            const lbl = makeElement(
+              'div',
+              {
+                style: 'flex:0 0 80px; font-size:10px; color:#ccc; font-weight:bold;',
+              },
+              label
+            );
+            const sl = makeElement('input', {
+              type: 'range',
+              min,
+              max,
+              step,
+              value: getVal(),
+              style: 'flex:1; cursor:pointer; height:4px;',
+            });
 
-        container.append(
-          mkSlider(
-            'Bar Height %',
-            () => getGeoVal('actionBarYRatio', 0.66) * 100,
-            (v) => setGeoVal('actionBarYRatio', v / 100),
-            0,
-            100,
-            1
-          ),
-          mkSlider(
-            'Time Scale',
-            () => getGeoVal('scale', 0.36),
-            (v) => setGeoVal('scale', v),
-            0.1,
-            2.0,
-            0.01
-          ),
-          makeElement('div', {
-            style: 'height:1px; background:#444; margin:4px 0;',
-          }),
-          mkSlider(
-            'Rotate X',
-            () => getGeoVal('rotation', 64),
-            (v) => setGeoVal('rotation', v),
-            -90,
-            90,
-            1
-          ),
-          mkSlider(
-            'Rotate Y',
-            () => getGeoVal('rotationY', 0),
-            (v) => setGeoVal('rotationY', v),
-            -90,
-            90,
-            1
-          ),
-          mkSlider(
-            'Rotate Z',
-            () => getGeoVal('rotationZ', 0),
-            (v) => setGeoVal('rotationZ', v),
-            -90,
-            90,
-            1
-          ),
-          mkSlider(
-            'Depth',
-            () => getGeoVal('perspective', 2100),
-            (v) => setGeoVal('perspective', v),
-            100,
-            3000,
-            10
-          )
-        );
+            const is2d = this.player.state.settings.keyboardStyle === '2d';
+            if (is2d && (label === 'Rotate Y' || label === 'Rotate Z')) {
+                sl.disabled = true;
+                sl.style.opacity = '0.3';
+                sl.style.cursor = 'not-allowed';
+            }
 
-        const lhWrap = makeElement('label', {
-          style:
-            'display:flex; align-items:center; gap:6px; margin-top:5px; font-size:10px; color:#ccc; cursor:pointer; font-weight:bold;',
-        });
-        const lhChk = makeElement('input', {
-          type: 'checkbox',
-          checked: !!getGeoVal('leftHanded', false),
-          style: 'cursor:pointer; margin:0;',
-        });
-        lhChk.onchange = (e) => {
-          setGeoVal('leftHanded', e.target.checked);
-        };
-        lhWrap.append(lhChk, makeElement('span', {}, 'Left-Handed Mode'));
-        container.append(lhWrap);
+            const valEl = makeElement(
+              'div',
+              {
+                style:
+                  'flex:0 0 35px; font-size:10px; color:#4a90e2; text-align:right; font-family:monospace;',
+              },
+              Number(getVal()).toFixed(step < 1 ? 2 : 0)
+            );
 
-        this.player.rootElement.appendChild(container);
-        this._quickSettingsDropdown = container;
-      }
+            sl.oninput = () => {
+              const v = parseFloat(sl.value);
+              setVal(v);
+              valEl.textContent = v.toFixed(step < 1 ? 2 : 0);
+            };
+
+            const poll = () => {
+                if (!sl.isConnected) return;
+                const actual = getVal();
+                if (actual !== undefined && Math.abs(actual - parseFloat(sl.value)) > 0.001) {
+                    sl.value = actual;
+                    valEl.textContent = actual.toFixed(step < 1 ? 2 : 0);
+                }
+                setTimeout(poll, 250);
+            };
+            setTimeout(poll, 250);
+
+            row.append(lbl, sl, valEl);
+            return row;
+          };
+
+          container.append(
+            mkSlider(
+              'Bar Height %',
+              () => getGeoVal('actionBarYRatio', 0.66) * 100,
+              (v) => setGeoVal('actionBarYRatio', v / 100),
+              0,
+              100,
+              1
+            ),
+            mkSlider(
+              'Time Scale',
+              () => getGeoVal('scale', 0.36),
+              (v) => setGeoVal('scale', v),
+              0.1,
+              2.0,
+              0.01
+            ),
+            makeElement('div', {
+              style: 'height:1px; background:#444; margin:4px 0;',
+            }),
+            mkSlider(
+              'Rotate X',
+              () => getGeoVal('rotation', 64),
+              (v) => setGeoVal('rotation', v),
+              -90,
+              90,
+              1
+            ),
+            mkSlider(
+              'Rotate Y',
+              () => getGeoVal('rotationY', 0),
+              (v) => setGeoVal('rotationY', v),
+              -90,
+              90,
+              1
+            ),
+            mkSlider(
+              'Rotate Z',
+              () => getGeoVal('rotationZ', 0),
+              (v) => setGeoVal('rotationZ', v),
+              -90,
+              90,
+              1
+            ),
+            mkSlider(
+              'Depth',
+              () => getGeoVal('perspective', 2100),
+              (v) => setGeoVal('perspective', v),
+              100,
+              3000,
+              10
+            )
+          );
+
+          const lhWrap = makeElement('label', {
+            style:
+              'display:flex; align-items:center; gap:6px; margin-top:5px; font-size:10px; color:#ccc; cursor:pointer; font-weight:bold;',
+          });
+          const lhChk = makeElement('input', {
+            type: 'checkbox',
+            checked: !!getGeoVal('leftHanded', false),
+            style: 'cursor:pointer; margin:0;',
+          });
+          lhChk.onchange = (e) => {
+            setGeoVal('leftHanded', e.target.checked);
+          };
+          lhWrap.append(lhChk, makeElement('span', {}, 'Left-Handed Mode'));
+          container.append(lhWrap);
+
+          if (typeof PianoPerformanceKit !== 'undefined') {
+            container.append(
+              makeElement('button', {
+                className: 'dialog-button primary',
+                style: 'margin-top:6px; padding:6px; font-size:11px; font-weight:bold; width:100%;',
+                onclick: () => {
+                  this.closeQuickSettingsDropdown();
+                  PianoPerformanceKit.openToolbarDialog(
+                    PianoPerformanceKit.fromAardvarkPlayer(this.player),
+                    this.player.piano3DApp,
+                    { env: this.player.env }
+                  );
+                }
+              }, '🎛️ Open Shared Performance Toolbar')
+            );
+          }
+
+          this.player.rootElement.appendChild(container);
+          this._quickSettingsDropdown = container;
+        }
   open3DSettingsDialog() {
       if (
         this._3dSettingsDialog &&
@@ -347,7 +362,7 @@ class SettingsDialogUI {
       const app = this.player.piano3DApp;
 
       const btnRow = makeElement('div', {
-        style: 'display:flex; gap:5px; margin-bottom:10px;',
+        style: 'display:flex; gap:5px; margin-bottom:10px; flex-wrap:wrap;',
       });
       btnRow.append(
         makeElement(
@@ -383,7 +398,22 @@ class SettingsDialogUI {
             },
           },
           '3D Align'
-        )
+        ),
+        typeof PianoPerformanceKit !== 'undefined'
+          ? makeElement(
+              'button',
+              {
+                className: 'dialog-button',
+                style: 'flex:1; background:#0369a1; color:#fff; border-color:#38bdf8;',
+                onclick: () => PianoPerformanceKit.openStudioDialog(
+                  PianoPerformanceKit.fromAardvarkPlayer(this.player),
+                  null,
+                  { env: this.player.env, initialTab: 'perf' }
+                ),
+              },
+              '🎛️ Studio'
+            )
+          : null
       );
       container.appendChild(btnRow);
 
@@ -413,13 +443,13 @@ class SettingsDialogUI {
           prop: 'useEnvironmentMap',
           updateFn: async () => {
             if (app.useEnvironmentMap) {
-              const localHdr = './assets/venice_sunset_1k.hdr';
+              const localHdr = (typeof ThreeJSLoader !== 'undefined' && ThreeJSLoader.resolveAppUrl ? ThreeJSLoader.resolveAppUrl('Assets/hdr/venice_sunset_1k.hdr') : '/Assets/hdr/venice_sunset_1k.hdr');
               const cdnHdr = 'https://raw.githubusercontent.com/mrdoob/three.js/r128/examples/textures/equirectangular/venice_sunset_1k.hdr';
               if (app.app && typeof app.app.loadEnvironment === 'function') {
                 try {
                   await app.app.loadEnvironment(localHdr);
-                } catch(e) {
-                  try { await app.app.loadEnvironment(cdnHdr); } catch(e2) {}
+                } catch (e) {
+                  try { await app.app.loadEnvironment(cdnHdr); } catch (e2) {}
                 }
               }
             } else {
@@ -518,7 +548,7 @@ class SettingsDialogUI {
           }; border:1px solid #555; border-radius:3px; cursor:pointer; box-shadow:0 0 4px rgba(0,0,0,0.5);`,
         });
         swatch.onclick = (e) => {
-          Promise.resolve({ ColorPicker: (typeof ColorPicker !== "undefined" ? ColorPicker : null) })
+          Promise.resolve({ ColorPicker: (typeof ColorPicker !== 'undefined' ? ColorPicker : null) })
             .then(({ ColorPicker }) => {
               new ColorPicker().openSmartPicker(e.target, getVal(), (newHex) => {
                 swatch.style.background = newHex;

@@ -17,13 +17,14 @@ class GlowTunesPlayer {
           });
           this.karaokeDisplay = new KaraokeDisplay(this.notesContainer);
         }
+
   handlePlayerStateUpdate(state) {
       if (!this.videoPlayer || state.player !== this.videoPlayer) return;
       const type = (state.type || '').toLowerCase();
 
       if (this.onStateChange) this.onStateChange(state);
 
-      if (['play', 'playing'].includes(type)) {
+      if (['play', 'playing', 'ad_end'].includes(type)) {
         this.instruments?.resumeContext();
       }
 
@@ -33,11 +34,9 @@ class GlowTunesPlayer {
           if (!accurateTime) return;
           const nowMs = (accurateTime.time ?? 0) * 1000;
 
-          // Primary: tell pianoVisuals to set time with forcePosition=true.
           this.pianoVisuals?.setTime?.(nowMs, 0, true);
-          this.karaokeDisplay?.setTime(nowMs, true); // Snap immediately after seeking or pausing
+          this.karaokeDisplay?.setTime(nowMs, true);
 
-          // Backup: force-refresh every FlyingBars container regardless of visibility state.
           if (this.pianoVisuals?.forceRefreshFlyingBars) {
             this.pianoVisuals.forceRefreshFlyingBars(nowMs);
           } else {
@@ -45,9 +44,7 @@ class GlowTunesPlayer {
             if (fb && fb.containerList) {
               Object.values(fb.containerList).forEach((nc) => {
                 if (nc) {
-                  try {
-                    nc.setTime(nowMs, 0, true);
-                  } catch (e) {}
+                  try { nc.setTime(nowMs, 0, true); } catch (e) {}
                 }
               });
             }
@@ -99,6 +96,7 @@ class GlowTunesPlayer {
           }
           break;
         }
+        case 'ad_start':
         case 'pause':
         case 'paused':
         case 'end':
@@ -108,13 +106,14 @@ class GlowTunesPlayer {
         case 'seeked':
           this.handleTransportCleanup();
           snapOnce();
-          // Double-snap after a frame to catch YT's delayed time update.
           requestAnimationFrame(() => snapOnce());
+          break;
+        case 'ad_end':
+          snapOnce();
           break;
       }
       this.synchronizer?.handlePlayerStateChange(state);
     }
-
   handleTimeUpdate(time, isPlaying, isReset) {
       if (isPlaying || isReset) {
         const timeMs = Math.max(0, time * 1000);

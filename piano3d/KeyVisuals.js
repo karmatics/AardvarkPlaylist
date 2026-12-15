@@ -168,50 +168,24 @@ class KeyVisuals {
     const maxMidi = options.maxMidi ?? 84;
 
     const whiteWidth =
-      this.dimensions.whiteKeyWidth !== undefined
-        ? this.dimensions.whiteKeyWidth
-        : 1.0;
+      this.dimensions.whiteKeyWidth !== undefined ? this.dimensions.whiteKeyWidth : 1.0;
     const gap =
       this.dimensions.keyGap !== undefined ? this.dimensions.keyGap : 0.05;
     const bw =
-      this.dimensions.baseWidth !== undefined
-        ? this.dimensions.baseWidth
-        : 0.66;
+      this.dimensions.baseWidth !== undefined ? this.dimensions.baseWidth : 0.66;
     const step = whiteWidth + gap;
 
-    const c2s =
-      this.dimensions.cluster2Spread !== undefined
-        ? this.dimensions.cluster2Spread
-        : 0.0;
-    const c3s =
-      this.dimensions.cluster3Spread !== undefined
-        ? this.dimensions.cluster3Spread
-        : 0.0;
+    const c2s = this.dimensions.cluster2Spread !== undefined ? this.dimensions.cluster2Spread : 0.0;
+    const c3s = this.dimensions.cluster3Spread !== undefined ? this.dimensions.cluster3Spread : 0.0;
 
     const isWhiteMidi = (mc) => {
       const mod = ((mc % 12) + 12) % 12;
-      return (
-        mod === 0 ||
-        mod === 2 ||
-        mod === 4 ||
-        mod === 5 ||
-        mod === 7 ||
-        mod === 9 ||
-        mod === 11
-      );
+      return mod === 0 || mod === 2 || mod === 4 || mod === 5 || mod === 7 || mod === 9 || mod === 11;
     };
 
     const whiteIndexInOctave = (mc) => {
       const mod = ((mc % 12) + 12) % 12;
-      const map = {
-        0: 0,
-        2: 1,
-        4: 2,
-        5: 3,
-        7: 4,
-        9: 5,
-        11: 6,
-      };
+      const map = { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 };
       return map[mod];
     };
 
@@ -236,20 +210,26 @@ class KeyVisuals {
       { L: baseCutout + c3s, R: 0 },
     ];
 
-    const baseWhiteKeys = [];
-    const baseWhiteWires = [];
+    const whiteTemplateCache = new Map();
+    const getWhiteTemplate = (cutL, cutR) => {
+      const key = `${cutL.toFixed(4)}_${cutR.toFixed(4)}`;
+      let tpl = whiteTemplateCache.get(key);
+      if (!tpl) {
+        const whiteGeo = keyGeo.createWhiteKeyGeometry(this.dimensions, cutL, cutR);
+        tpl = {
+          mesh: new THREE.Mesh(whiteGeo, whiteMat),
+          wire: new THREE.LineSegments(new THREE.EdgesGeometry(whiteGeo), whiteWireMat)
+        };
+        whiteTemplateCache.set(key, tpl);
+      }
+      return tpl;
+    };
 
-    for (let i = 0; i < 7; i++) {
-      const whiteGeo = keyGeo.createWhiteKeyGeometry(
-        this.dimensions,
-        cutouts[i].L,
-        cutouts[i].R
-      );
-      baseWhiteKeys.push(new THREE.Mesh(whiteGeo, whiteMat));
-      baseWhiteWires.push(
-        new THREE.LineSegments(new THREE.EdgesGeometry(whiteGeo), whiteWireMat)
-      );
-    }
+    // Downward black-key extension skirt when keys have physical depth (cased 3D mode)
+    const needsBlackSkirt = (this.dimensions.whiteKeyHeight || 0) > 0.24 && typeof keyGeo.createBlackKeySkirtGeometry === 'function';
+    const blackSkirtMeshTpl = needsBlackSkirt
+      ? new THREE.Mesh(keyGeo.createBlackKeySkirtGeometry(this.dimensions), this.materials.defaultSurface)
+      : null;
 
     const whiteMidiList = [];
     const blackMidiList = [];
@@ -267,33 +247,28 @@ class KeyVisuals {
       whiteIndexByMidi[mc] = i;
     });
 
-    const blackBaseLength =
-      this.dimensions.baseLength !== undefined
-        ? this.dimensions.baseLength
-        : 4.0;
-
-    const whiteFrontExt =
-      this.dimensions.whiteKeyLengthExtension !== undefined
-        ? this.dimensions.whiteKeyLengthExtension
-        : 2.0;
-
+    const blackBaseLength = this.dimensions.baseLength !== undefined ? this.dimensions.baseLength : 4.0;
+    const whiteFrontExt = this.dimensions.whiteKeyLengthExtension !== undefined ? this.dimensions.whiteKeyLengthExtension : 2.0;
     const whiteKeyDepth = blackBaseLength + whiteFrontExt;
 
-    const whitePivotBehind =
-      blackBaseLength * (this.dimensions.whitePivotBehindFactor ?? 0.5);
-    const blackPivotBehind =
-      blackBaseLength * (this.dimensions.blackPivotBehindFactor ?? 0.6667);
+    const whitePivotBehind = blackBaseLength * (this.dimensions.whitePivotBehindFactor ?? 0.5);
+    const blackPivotBehind = blackBaseLength * (this.dimensions.blackPivotBehindFactor ?? 0.6667);
 
     const whitePivotZ = -(whiteKeyDepth / 2 + whitePivotBehind);
     const blackPivotZ = -(blackBaseLength / 2 + blackPivotBehind);
 
-    // Initialize tracking map
     this.keysByMidi = new Map();
 
     for (const mc of whiteMidiList) {
       const i = whiteIndexInOctave(mc);
       const whiteIdx = whiteIndexByMidi[mc];
       const px = startX + whiteIdx * step;
+
+      const hasLeftBlack = (mc - 1 >= minMidi) && !isWhiteMidi(mc - 1);
+      const hasRightBlack = (mc + 1 <= maxMidi) && !isWhiteMidi(mc + 1);
+      const effL = hasLeftBlack ? cutouts[i].L : 0;
+      const effR = hasRightBlack ? cutouts[i].R : 0;
+      const tpl = getWhiteTemplate(effL, effR);
 
       const pivot = new THREE.Group();
       pivot.position.set(px, 0, whitePivotZ + blackBaseLength / 2);
@@ -302,8 +277,8 @@ class KeyVisuals {
       keyGroup.position.set(0, 0, -whitePivotZ);
       pivot.add(keyGroup);
 
-      const wk = baseWhiteKeys[i].clone();
-      const wkWire = baseWhiteWires[i].clone();
+      const wk = tpl.mesh.clone();
+      const wkWire = tpl.wire.clone();
 
       wk.userData = {
         defaultMat: wk.material,
@@ -322,16 +297,9 @@ class KeyVisuals {
       }
       this.groups.surface.add(pivot);
 
-      // Save strictly formatted reference into our high-speed lookup map
       this.keysByMidi.set(Number(mc), {
         pivot: pivot,
-        parts: [
-          {
-            mesh: wk,
-            defaultMat: wk.material,
-            pressMat: this.pressMaterials.white[i],
-          },
-        ],
+        parts: [{ mesh: wk, defaultMat: wk.material, pressMat: this.pressMaterials.white[i] }],
       });
     }
 
@@ -344,22 +312,11 @@ class KeyVisuals {
 
       let leftWhiteMidi = null;
       let rightWhiteMidi = null;
-      if (mod === 1) {
-        leftWhiteMidi = octaveBase + 0;
-        rightWhiteMidi = octaveBase + 2;
-      } else if (mod === 3) {
-        leftWhiteMidi = octaveBase + 2;
-        rightWhiteMidi = octaveBase + 4;
-      } else if (mod === 6) {
-        leftWhiteMidi = octaveBase + 5;
-        rightWhiteMidi = octaveBase + 7;
-      } else if (mod === 8) {
-        leftWhiteMidi = octaveBase + 7;
-        rightWhiteMidi = octaveBase + 9;
-      } else if (mod === 10) {
-        leftWhiteMidi = octaveBase + 9;
-        rightWhiteMidi = octaveBase + 11;
-      }
+      if (mod === 1) { leftWhiteMidi = octaveBase + 0; rightWhiteMidi = octaveBase + 2; }
+      else if (mod === 3) { leftWhiteMidi = octaveBase + 2; rightWhiteMidi = octaveBase + 4; }
+      else if (mod === 6) { leftWhiteMidi = octaveBase + 5; rightWhiteMidi = octaveBase + 7; }
+      else if (mod === 8) { leftWhiteMidi = octaveBase + 7; rightWhiteMidi = octaveBase + 9; }
+      else if (mod === 10) { leftWhiteMidi = octaveBase + 9; rightWhiteMidi = octaveBase + 11; }
 
       if (
         whiteIndexByMidi[leftWhiteMidi] === undefined ||
@@ -371,11 +328,7 @@ class KeyVisuals {
       const xLeft = startX + whiteIndexByMidi[leftWhiteMidi] * step;
       const xRight = startX + whiteIndexByMidi[rightWhiteMidi] * step;
       const bx = (xLeft + xRight) / 2 + info.spread;
-
-      const by =
-        this.dimensions.blackKeyYOffset !== undefined
-          ? this.dimensions.blackKeyYOffset
-          : 0.0;
+      const by = this.dimensions.blackKeyYOffset !== undefined ? this.dimensions.blackKeyYOffset : 0.0;
 
       const pivot = new THREE.Group();
       pivot.position.set(bx, by, blackPivotZ + blackBaseLength / 2);
@@ -398,21 +351,25 @@ class KeyVisuals {
           keyGroup.add(clone);
           this.meshes.solids.push(clone);
           this.meshes.fillets.push(clone);
-          keyParts.push({
-            mesh: clone,
-            defaultMat: clone.material,
-            pressMat: clone.userData.pressMat,
-          });
+          keyParts.push({ mesh: clone, defaultMat: clone.material, pressMat: clone.userData.pressMat });
         }
       });
 
+      if (blackSkirtMeshTpl && options.showSurface) {
+        const skirt = blackSkirtMeshTpl.clone();
+        skirt.userData = {
+          defaultMat: this.materials.defaultSurface,
+          pressMat: this.materials.defaultSurface,
+          keyParent: keyGroup,
+          midiCode: mc
+        };
+        keyGroup.add(skirt);
+        this.meshes.solids.push(skirt);
+      }
+
       baseWireframe.children.forEach((child) => {
         const clone = child.clone();
-        if (
-          options.showOuterShape ||
-          options.showTriangles ||
-          options.showBeziers
-        ) {
+        if (options.showOuterShape || options.showTriangles || options.showBeziers) {
           keyGroup.add(clone);
           this.meshes.lines.push(clone);
         }
@@ -422,7 +379,6 @@ class KeyVisuals {
       this.keysByMidi.set(Number(mc), { pivot: pivot, parts: keyParts });
     }
   }
-
   spawnVertexMarkers(points) {
     // Clear old markers
     const clearGroup = (g) => {
@@ -1510,5 +1466,73 @@ class KeyVisuals {
     });
   }
 
+  setRainbowWhiteKeys(modeOrEnabled) {
+      let mode = 'off';
+      if (modeOrEnabled === 'pastel' || modeOrEnabled === 'half') mode = 'pastel';
+      else if (modeOrEnabled === true || modeOrEnabled === 'full') mode = 'full';
+      this._rainbowMode = mode;
+      this._rainbowWhiteKeys = mode !== 'off';
+
+      if (!this.keysByMidi || !this.pressMaterials || !this.pressMaterials.white) return;
+
+      if (this._rainbowWhiteKeys && !this._rainbowGlowMats) {
+        this._rainbowGlowMats = this.pressMaterials.white.map((mat) => {
+          const glow = mat.clone();
+          glow.emissive = mat.color.clone();
+          glow.emissiveIntensity = 1.25;
+          return glow;
+        });
+      }
+
+      if (mode === 'pastel') {
+        const srgbMix = (col) => {
+          const c = col.clone();
+          if (typeof c.getRGB === 'function' && THREE.SRGBColorSpace) {
+            const tmp = { r: 1, g: 1, b: 1 };
+            c.getRGB(tmp, THREE.SRGBColorSpace);
+            const mixAmt = 0.54; // ~54% full color + 46% white in perceptual sRGB
+            const out = new THREE.Color();
+            out.setRGB(
+              1 + (tmp.r - 1) * mixAmt,
+              1 + (tmp.g - 1) * mixAmt,
+              1 + (tmp.b - 1) * mixAmt,
+              THREE.SRGBColorSpace
+            );
+            return out;
+          }
+          return new THREE.Color(0xffffff).lerp(c, 0.55);
+        };
+        this._rainbowPastelMats = this.pressMaterials.white.map((mat) => {
+          const pastel = mat.clone();
+          pastel.color = srgbMix(mat.color);
+          pastel.emissive = new THREE.Color(0x000000);
+          pastel.emissiveIntensity = 0.0;
+          return pastel;
+        });
+      }
+
+      const whiteMap = { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 };
+      this.keysByMidi.forEach((keyData, mc) => {
+        const mod = ((mc % 12) + 12) % 12;
+        const wIdx = whiteMap[mod];
+        if (wIdx === undefined) return;
+        const isPressed = Math.abs(keyData.pivot.rotation.x) > 0.005;
+        keyData.parts.forEach((p) => {
+          if (mode === 'full') {
+            p.defaultMat = this.pressMaterials.white[wIdx];
+            p.pressMat = this._rainbowGlowMats[wIdx];
+          } else if (mode === 'pastel') {
+            p.defaultMat = this._rainbowPastelMats[wIdx];
+            p.pressMat = this._rainbowGlowMats[wIdx];
+          } else {
+            p.defaultMat = this.materials.whiteSurface;
+            p.pressMat = this.pressMaterials.white[wIdx];
+          }
+          p.mesh.userData.defaultMat = p.defaultMat;
+          p.mesh.userData.pressMat = p.pressMat;
+          p.mesh.material = isPressed ? p.pressMat : p.defaultMat;
+        });
+      });
+    }
 }
 

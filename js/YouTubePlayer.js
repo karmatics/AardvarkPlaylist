@@ -523,6 +523,164 @@ class YouTubePlayer {
       this.playbackController.playVideo(item, 0);
     }
   }
+
+  getVideoVolume() {
+      const saved = this.state?.settings?.videoVolume;
+      if (typeof saved === 'number' && !isNaN(saved)) {
+        return Math.max(0, Math.min(100, Math.round(saved)));
+      }
+      const raw = this.gt?.videoPlayer?.getVolume?.();
+      if (typeof raw === 'number' && !isNaN(raw)) {
+        return Math.max(0, Math.min(100, Math.round(raw)));
+      }
+      return 100;
+    }
+
+  setVideoVolume(level, opts = {}) {
+      const v = Math.max(0, Math.min(100, Math.round(Number(level) || 0)));
+      const settings = this.state?.settings;
+      if (settings) {
+        if (v > 0) settings.lastNonZeroVideoVolume = v;
+        settings.videoVolume = v;
+        settings.userMuted = v === 0;
+      }
+
+      this._volumeChangingLock = Date.now();
+      this._targetVolume = v;
+
+      if (this.gt) {
+        this.gt.setVideoVolume(v);
+      }
+
+      if (this.headerControlsUI?.syncVolumeWidgets) {
+        this.headerControlsUI.syncVolumeWidgets(v);
+      }
+
+      if (opts.save !== false) {
+        this._saveSettings();
+      }
+
+      if (opts.showOsd) {
+        this._showVolumeOsd(v);
+      }
+
+      return v;
+    }
+
+  adjustVideoVolume(delta, opts = {}) {
+      const current = this.getVideoVolume();
+      return this.setVideoVolume(current + (Number(delta) || 0), opts);
+    }
+
+  toggleVideoMute(opts = {}) {
+      const current = this.getVideoVolume();
+      if (current > 0) {
+        if (this.state?.settings) {
+          this.state.settings.lastNonZeroVideoVolume = current;
+        }
+        return this.setVideoVolume(0, opts);
+      }
+      const restore = Math.max(5, Math.min(100, this.state?.settings?.lastNonZeroVideoVolume || 60));
+      return this.setVideoVolume(restore, opts);
+    }
+
+  playNextVideo() {
+      return Boolean(this.playlistManager?.playNext?.());
+    }
+
+  playPrevVideo() {
+      return Boolean(this.playlistManager?.playPrev?.());
+    }
+
+  togglePlayPause() {
+      if (this.gt?.videoPlayer?.isPlaying?.()) {
+        this.gt.pause();
+        return false;
+      }
+      if (this.gt?.videoPlayer) {
+        this.gt.play();
+        return true;
+      }
+      if (this.playlistManager?.playlist?.length > 0) {
+        const idx = this.playlistManager.currentIndex >= 0 ? this.playlistManager.currentIndex : 0;
+        this.playlistManager._triggerPlay(idx);
+        return true;
+      }
+      return false;
+    }
+
+  seekBy(deltaSec) {
+      const vp = this.gt?.videoPlayer;
+      if (!vp) return null;
+      const rawTime = vp.getCurrentRawTime() || 0;
+      const dur = vp.getDuration() || 0;
+      let target = Math.max(0, rawTime + (Number(deltaSec) || 0));
+      if (dur > 0) target = Math.min(dur, target);
+      this.gt.seekTo(target);
+      return target;
+    }
+
+  _showVolumeOsd(vol) {
+      const host = this.rootElement || document.body;
+      if (!this._volOsd || !this._volOsd.isConnected) {
+        this._volOsd = makeElement('div', {
+          className: 'gt-vol-osd',
+          style: {
+            position: 'fixed',
+            left: '50%',
+            bottom: '72px',
+            transform: 'translateX(-50%) translateY(8px)',
+            background: 'rgba(13, 17, 23, 0.92)',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
+            borderRadius: '999px',
+            padding: '8px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            zIndex: '2147483645',
+            pointerEvents: 'none',
+            opacity: '0',
+            transition: 'opacity 0.16s ease, transform 0.16s ease',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.65)',
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            backdropFilter: 'blur(8px)',
+          },
+        });
+        this._volOsdIcon = makeElement('span', { style: 'font-size:15px; line-height:1;' }, '🔊');
+        const barWrap = makeElement('div', {
+          style: 'width:110px; height:6px; background:#21262d; border-radius:999px; overflow:hidden;',
+        });
+        this._volOsdFill = makeElement('div', {
+          style: 'height:100%; width:100%; background:linear-gradient(90deg, #38bdf8, #4ade80); border-radius:999px; transition:width 0.06s linear;',
+        });
+        barWrap.appendChild(this._volOsdFill);
+        this._volOsdText = makeElement('span', {
+          style: 'font-size:12px; font-weight:700; color:#f0f6fc; font-family:monospace; min-width:34px; text-align:right;',
+        }, '100%');
+        this._volOsd.append(this._volOsdIcon, barWrap, this._volOsdText);
+        host.appendChild(this._volOsd);
+      }
+
+      const icon = vol === 0 ? '🔇' : vol < 34 ? '🔈' : vol < 67 ? '🔉' : '🔊';
+      this._volOsdIcon.textContent = icon;
+      this._volOsdFill.style.width = `${vol}%`;
+      this._volOsdFill.style.background = vol === 0
+        ? '#f87171'
+        : 'linear-gradient(90deg, #38bdf8, #4ade80)';
+      this._volOsdText.textContent = `${vol}%`;
+      this._volOsdText.style.color = vol === 0 ? '#fca5a5' : '#f0f6fc';
+
+      this._volOsd.style.opacity = '1';
+      this._volOsd.style.transform = 'translateX(-50%) translateY(0)';
+
+      if (this._volOsdTimer) clearTimeout(this._volOsdTimer);
+      this._volOsdTimer = setTimeout(() => {
+        if (this._volOsd) {
+          this._volOsd.style.opacity = '0';
+          this._volOsd.style.transform = 'translateX(-50%) translateY(8px)';
+        }
+      }, 1100);
+    }
 }
 
 globalThis.YouTubePlayer = YouTubePlayer;

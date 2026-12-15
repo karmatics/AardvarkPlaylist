@@ -158,72 +158,75 @@ class GlowTunesKeys {
   }
 
   static _registerVideoCommands(ctx) {
-        const { player, addCmd } = ctx;
+      const { player, addCmd } = ctx;
 
-        addCmd('&keyboard', null, 'Show Keyboard Shortcuts', (type) => {
-          if (type === 'command') {
-            GlowTunesKeys.showHelpDialog(player);
-            return null;
+      addCmd('&keyboard', null, 'Show Keyboard Shortcuts', (type) => {
+        if (type === 'command') {
+          GlowTunesKeys.showHelpDialog(player);
+          return null;
+        }
+      });
+
+      addCmd('&video', '&fullscreen', 'Toggle True Full Screen', (type) => {
+        if (type === 'command') {
+          player.toggleFullscreen();
+          return 'Fullscreen Toggled';
+        }
+      });
+
+      addCmd('&video', '&zoom', 'Toggle Video Zoom', (type) => {
+        if (type === 'querystate') return player._videoZoomed ? 1 : 0;
+        if (type === 'command') {
+          player._videoZoomed = !player._videoZoomed;
+          const wrapper = player.videoContainerWrapper;
+          if (!wrapper) return 'No video';
+          const container = wrapper.querySelector('div');
+          if (!container) return 'No container';
+          if (player._videoZoomed) {
+            wrapper.style.overflow = 'hidden';
+            container.style.transform = 'scale(1.5)';
+            container.style.transformOrigin = 'center center';
+            return 'Zoom: ON';
+          } else {
+            container.style.transform = '';
+            container.style.transformOrigin = '';
+            return 'Zoom: OFF';
           }
-        });
+        }
+      });
 
-        addCmd('&video', '&fullscreen', 'Toggle True Full Screen', (type) => {
-          if (type === 'command') {
-            player.toggleFullscreen();
-            return 'Fullscreen Toggled';
-          }
-        });
+      addCmd('&video', '&mute', 'Toggle Video Mute', (type) => {
+        if (type === 'querystate') return player.getVideoVolume() === 0 ? true : null;
+        if (type === 'command') {
+          const v = player.toggleVideoMute({ showOsd: true });
+          return v === 0 ? 'Muted' : `Unmuted (${v}%)`;
+        }
+      });
 
-        addCmd('&video', '&zoom', 'Toggle Video Zoom', (type) => {
-          if (type === 'querystate') return player._videoZoomed ? 1 : 0;
-          if (type === 'command') {
-            player._videoZoomed = !player._videoZoomed;
-            const wrapper = player.videoContainerWrapper;
-            if (!wrapper) return 'No video';
-            const container = wrapper.querySelector('div');
-            if (!container) return 'No container';
-            if (player._videoZoomed) {
-              wrapper.style.overflow = 'hidden';
-              container.style.transform = 'scale(1.5)';
-              container.style.transformOrigin = 'center center';
-              return 'Zoom: ON';
-            } else {
-              container.style.transform = '';
-              container.style.transformOrigin = '';
-              return 'Zoom: OFF';
-            }
-          }
-        });
+      addCmd('&video', '&next video', 'Play Next Video', (type) => {
+        if (type === 'command') {
+          return player.playNextVideo() ? 'Next Video' : 'No Next Video';
+        }
+      });
 
-        addCmd('&video', 'volume #0-9', 'Set Video Volume', (type, keys) => {
-          if (type === 'querystate') {
-            const vol = player.state.settings.videoVolume ?? 100;
-            return Math.round(vol / 10);
-          }
-          if (type === 'command') {
-            const v = parseInt(keys[1]) * 10;
-            
-            // Set programmatic change lock
-            player._volumeChangingLock = Date.now();
+      addCmd('&video', '&prev video', 'Play Previous Video', (type) => {
+        if (type === 'command') {
+          return player.playPrevVideo() ? 'Previous Video' : 'No Previous Video';
+        }
+      });
 
-            if (player.gt) {
-              player.gt.setVideoVolume(v);
-            }
-            
-            player.state.settings.videoVolume = v;
-            player._saveSettings();
-            
-            window.smartLog?.('Volume', `[Hotkey (V0-9)] User set volume to ${v}`);
-
-            document.querySelectorAll('.gt-video-vol-slider').forEach(sl => {
-              sl.value = v;
-            });
-
-            return `Video Vol: ${v}`;
-          }
-        });
-      }
-
+      addCmd('&video', 'volume #0-9', 'Set Video Volume', (type, keys) => {
+        if (type === 'querystate') {
+          return Math.round(player.getVideoVolume() / 10);
+        }
+        if (type === 'command') {
+          const digit = parseInt(keys[1], 10);
+          const v = digit === 0 ? 0 : digit * 10;
+          player.setVideoVolume(v, { showOsd: true });
+          return `Video Vol: ${v}%`;
+        }
+      });
+    }
   static _registerInstrumentCommands(ctx) {
     const {
       player,
@@ -690,20 +693,8 @@ class GlowTunesKeys {
         );
 
       kch.addCommand(32, () => {
-        if (player.gt?.videoPlayer?.isPlaying()) {
-          player.gt.pause();
-          showBox('Pause');
-        } else if (player.gt?.videoPlayer) {
-          player.gt.play();
-          showBox('Play');
-        } else if (player.playlistManager?.playlist?.length > 0) {
-          const idx =
-            player.playlistManager.currentIndex >= 0
-              ? player.playlistManager.currentIndex
-              : 0;
-          player.playlistManager._triggerPlay(idx);
-          showBox('Play');
-        }
+        const playing = player.togglePlayPause();
+        showBox(playing ? 'Play' : 'Pause');
       });
 
       kch.addCommand(8, () => {
@@ -716,24 +707,7 @@ class GlowTunesKeys {
       });
 
       const changeVideoVol = (delta) => {
-        let v =
-          player.state.settings.videoVolume ??
-          player.gt?.videoPlayer?.getVolume() ??
-          100;
-        v = Math.max(0, Math.min(100, Math.round(v + delta)));
-        player._volumeChangingLock = Date.now();
-
-        if (player.gt) {
-          player.gt.setVideoVolume(v);
-        }
-
-        player.state.settings.userMuted = v === 0;
-        player.state.settings.videoVolume = v;
-        player._saveSettings();
-
-        document.querySelectorAll('.gt-video-vol-slider').forEach((sl) => {
-          sl.value = v;
-        });
+        const v = player.adjustVideoVolume(delta, { showOsd: true });
         showBox(`Video Vol: ${v}%`);
       };
 
@@ -759,19 +733,16 @@ class GlowTunesKeys {
         showBox(`${deltaSec > 0 ? '+' : ''}${deltaSec}s (${timeStr})`);
       };
 
-      // Arrow Right (39): Seek forward +5s by default, Video Volume if Ctrl held
       kch.addCommand(39, (e) => {
         if (e && (e.ctrlKey || e.metaKey)) changeVideoVol(+5);
         else seekBy(+5);
       });
 
-      // Arrow Left (37): Seek backward -5s by default, Video Volume if Ctrl held
       kch.addCommand(37, (e) => {
         if (e && (e.ctrlKey || e.metaKey)) changeVideoVol(-5);
         else seekBy(-5);
       });
 
-      // Arrow Up (38): Video volume by default (+5%), Instrument volume if Ctrl held
       kch.addCommand(38, (e) => {
         if (e && (e.ctrlKey || e.metaKey)) {
           const v = Math.round(addInstVolume(+10) / 10);
@@ -781,7 +752,6 @@ class GlowTunesKeys {
         }
       });
 
-      // Arrow Down (40): Video volume by default (-5%), Instrument volume if Ctrl held
       kch.addCommand(40, (e) => {
         if (e && (e.ctrlKey || e.metaKey)) {
           const v = Math.round(addInstVolume(-10) / 10);

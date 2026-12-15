@@ -1398,4 +1398,31 @@ class Playlist {
       appendTo: player.rootElement,
     });
   }
+
+  playPrev() {
+      const q = this._searchQuery || '';
+      if (q) {
+        const filtered = this.getFilteredIndices();
+        if (filtered.length === 0) return false;
+
+        const currentPos = filtered.indexOf(this.currentIndex);
+        if (currentPos > 0) {
+          this._triggerPlay(filtered[currentPos - 1]);
+          return true;
+        } else if (filtered.length > 0) {
+          this._triggerPlay(filtered[filtered.length - 1]);
+          return true;
+        }
+        return false;
+      }
+
+      if (this.currentIndex > 0) {
+        this._triggerPlay(this.currentIndex - 1);
+        return true;
+      } else if (this.playlist.length > 0) {
+        this._triggerPlay(this.playlist.length - 1);
+        return true;
+      }
+      return false;
+    }
 }

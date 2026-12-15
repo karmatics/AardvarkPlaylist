@@ -6,32 +6,48 @@ class MidiInputManager {
   }
 
   setupMidi(forcePrompt = false) {
-    if (!forcePrompt && !this.player.state.settings.midiEnabled) return;
+      if (!forcePrompt && !this.player.state.settings.midiEnabled) return;
 
-    // Explicit opt-in activated, persist the choice
-    if (forcePrompt) {
-      this.player.state.settings.midiEnabled = true;
-      if (this.player._saveSettings) this.player._saveSettings();
-    }
+      if (forcePrompt) {
+        this.player.state.settings.midiEnabled = true;
+        if (this.player._saveSettings) this.player._saveSettings();
+      }
 
-    if (navigator.requestMIDIAccess) {
-      navigator.requestMIDIAccess().then(
-        (midiAccess) => {
-          this.midiAccess = midiAccess;
-          for (let input of midiAccess.inputs.values()) {
-            input.onmidimessage = this.onMidiMessage.bind(this);
+      if (typeof globalThis.MidiInputHandler !== 'undefined') {
+        globalThis.MidiInputHandler.initAsync().then((res) => {
+          if (!res.ok) {
+            console.warn('MIDI not supported or denied:', res.error);
+            return;
           }
-          midiAccess.onstatechange = (e) => {
-            if (e.port.type === 'input') {
-              e.port.onmidimessage = this.onMidiMessage.bind(this);
-            }
-          };
-        },
-        () => console.warn('MIDI not supported or denied')
-      );
-    }
-  }
+          if (this._unsubMidiHandler) {
+            this._unsubMidiHandler();
+            this._unsubMidiHandler = null;
+          }
+          this._unsubMidiHandler = globalThis.MidiInputHandler.addHandler(
+            (msg) => this.onMidiMessage(msg),
+            { priority: 10 }
+          );
+        });
+        return;
+      }
 
+      if (navigator.requestMIDIAccess) {
+        navigator.requestMIDIAccess().then(
+          (midiAccess) => {
+            this.midiAccess = midiAccess;
+            for (let input of midiAccess.inputs.values()) {
+              input.onmidimessage = this.onMidiMessage.bind(this);
+            }
+            midiAccess.onstatechange = (e) => {
+              if (e.port.type === 'input') {
+                e.port.onmidimessage = this.onMidiMessage.bind(this);
+              }
+            };
+          },
+          () => console.warn('MIDI not supported or denied')
+        );
+      }
+    }
   onMidiMessage(message) {
     if (!this.player.gt || !this.player.gt.instruments) return;
     const [command, note, velocity] = message.data;

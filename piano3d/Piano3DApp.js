@@ -79,7 +79,7 @@ class Piano3DApp {
             : { x: 0.2088, y: 0.2443, z: 1.7126 },
           enableControls: true,
           alpha: true,
-          hdrPath: './assets/venice_sunset_1k.hdr',
+          hdrPath: '/Assets/hdr/venice_sunset_1k.hdr',
           onUpdate: () => this._onUpdate(),
         });
 
@@ -104,7 +104,7 @@ class Piano3DApp {
         this._buildStudioLighting();
 
         // Automatically load environment map if available
-        const localHdr = './assets/venice_sunset_1k.hdr';
+        const localHdr = (typeof ThreeJSLoader !== 'undefined' && ThreeJSLoader.resolveAppUrl ? ThreeJSLoader.resolveAppUrl('Assets/hdr/venice_sunset_1k.hdr') : '/Assets/hdr/venice_sunset_1k.hdr');
         const cdnHdr = 'https://raw.githubusercontent.com/mrdoob/three.js/r128/examples/textures/equirectangular/venice_sunset_1k.hdr';
         if (this.app && typeof this.app.loadEnvironment === 'function') {
           this.app.loadEnvironment(localHdr).then(() => {

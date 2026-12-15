@@ -108,8 +108,6 @@ class HeaderControlsUI {
       }
 
       this._appendAutoplayControl(center);
-
-      // --- TRANSPOSE CONTROL ---
       this._appendTransposeControl(center);
 
       center.appendChild(
@@ -117,88 +115,257 @@ class HeaderControlsUI {
       );
 
       this._appendSplitToggleButton(center, splitActive);
+
+      if (typeof PianoPerformanceKit !== 'undefined') {
+        center.appendChild(
+          makeElement('button', {
+            className: 'dialog-button',
+            style: 'padding:1px 5px; font-size:10px; background:#0f2942; color:#7dd3fc; border:1px solid #0284c7; border-radius:3px; cursor:pointer;',
+            title: 'Open Unified Piano Studio (Playlists, Chords, Arp & Controls)',
+            onclick: () => PianoPerformanceKit.openStudioDialog(
+              PianoPerformanceKit.fromAardvarkPlayer(this.player),
+              null,
+              { env: this.player.env, initialTab: 'perf' }
+            )
+          }, '🎛️')
+        );
+      }
+
       this._appendSleepTimerButton(center);
       this._appendSettingsGear(center);
 
       this.player.headerControls.appendChild(center);
     }
   _appendVideoVolumeControl(container) {
-        let currentVol = this.player.state.settings.videoVolume;
-        if (currentVol === undefined || (currentVol === 0 && !this.player.state.settings.userMuted)) {
-          currentVol = 100;
-          this.player.state.settings.videoVolume = 100;
-        }
+      if (typeof applyCss === 'function') {
+        applyCss(
+          `
+          .gt-vol-widget {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 7px 2px 4px;
+            background: rgba(15, 19, 25, 0.85);
+            border: 1px solid #30363d;
+            border-radius: 999px;
+            transition: border-color 0.15s ease, background 0.15s ease;
+            user-select: none;
+          }
+          .gt-vol-widget:hover {
+            border-color: #38bdf8;
+            background: rgba(22, 27, 34, 0.95);
+          }
+          .gt-vol-mute-btn {
+            background: transparent;
+            border: none;
+            padding: 0 2px;
+            margin: 0;
+            cursor: pointer;
+            font-size: 12px;
+            line-height: 1;
+            color: #e6edf3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            transition: transform 0.12s ease, background 0.12s ease;
+          }
+          .gt-vol-mute-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: scale(1.1);
+          }
+          .gt-video-vol-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 82px;
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+            margin: 0;
+            background: linear-gradient(
+              90deg,
+              #38bdf8 0%,
+              #4ade80 var(--vol-pct, 100%),
+              #2d333b var(--vol-pct, 100%),
+              #2d333b 100%
+            );
+          }
+          .gt-video-vol-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #f0f6fc;
+            border: 2px solid #38bdf8;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+            cursor: pointer;
+            transition: transform 0.1s ease;
+          }
+          .gt-video-vol-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+          }
+          .gt-video-vol-slider::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #f0f6fc;
+            border: 2px solid #38bdf8;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+            cursor: pointer;
+          }
+          .gt-vol-pct {
+            font-size: 10px;
+            font-weight: 700;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            color: #c9d1d9;
+            min-width: 28px;
+            text-align: right;
+            line-height: 1;
+          }
+          .gt-vol-pct.is-muted {
+            color: #f87171;
+          }
+          `,
+          'gt-vol-widget-css'
+        );
+      }
 
-        this._lastTrackedVolume = currentVol;
-        this.player._targetVolume = currentVol;
+      let currentVol = this.player.state.settings.videoVolume;
+      if (currentVol === undefined || (currentVol === 0 && !this.player.state.settings.userMuted)) {
+        currentVol = 100;
+        this.player.state.settings.videoVolume = 100;
+      }
+      currentVol = Math.max(0, Math.min(100, Math.round(currentVol)));
 
-        const vidVol = makeElement('input', {
-          type: 'range',
-          className: 'gt-video-vol-slider',
-          min: 0,
-          max: 100,
-          value: currentVol,
-          style: 'width:50px; height:3px; cursor:pointer; margin:0;',
-          title: 'Video Volume',
-        });
+      this._lastTrackedVolume = currentVol;
+      this.player._targetVolume = currentVol;
 
-        vidVol.oninput = () => {
-          const val = parseInt(vidVol.value, 10);
-          this.player._volumeChangingLock = Date.now();
-          this.player._targetVolume = val;
-          this._lastTrackedVolume = val;
+      const widget = makeElement('div', {
+        className: 'gt-vol-widget',
+        title: 'Video Volume (Scroll wheel to adjust, click icon to mute)',
+      });
 
-          this.player.state.settings.userMuted = (val === 0);
-          this.player.gt?.setVideoVolume(val);
-          this.player.state.settings.videoVolume = val;
-          this.player._saveSettings();
+      const muteBtn = makeElement(
+        'button',
+        {
+          className: 'gt-vol-mute-btn',
+          type: 'button',
+          title: 'Mute / Unmute Video',
+          onclick: (e) => {
+            e.stopPropagation();
+            this.player.toggleVideoMute({ showOsd: true });
+          },
+        },
+        currentVol === 0 ? '🔇' : currentVol < 34 ? '🔈' : currentVol < 67 ? '🔉' : '🔊'
+      );
 
-          document.querySelectorAll('.gt-video-vol-slider').forEach(sl => {
-            if (sl !== vidVol) sl.value = val;
-          });
-        };
-        container.appendChild(vidVol);
+      const vidVol = makeElement('input', {
+        type: 'range',
+        className: 'gt-video-vol-slider',
+        min: 0,
+        max: 100,
+        step: 1,
+        value: currentVol,
+      });
+      vidVol.style.setProperty('--vol-pct', `${currentVol}%`);
 
-        if (this.player._volPoll) clearInterval(this.player._volPoll);
+      const pctEl = makeElement(
+        'span',
+        { className: `gt-vol-pct${currentVol === 0 ? ' is-muted' : ''}` },
+        `${currentVol}%`
+      );
 
-        this.player._volPoll = setInterval(() => {
-          if (this.player.gt && this.player.gt.videoPlayer && this.player.gt.videoPlayer.isReady) {
-            const vp = this.player.gt.videoPlayer;
-            const actualVol = Math.round(vp.getVolume());
+      vidVol.addEventListener('pointerdown', () => {
+        this._isDraggingVolumeSlider = true;
+      });
+      const endDrag = () => {
+        this._isDraggingVolumeSlider = false;
+      };
+      vidVol.addEventListener('pointerup', endDrag);
+      vidVol.addEventListener('pointercancel', endDrag);
+      vidVol.addEventListener('change', endDrag);
 
-            const isUserSliding = Array.from(document.querySelectorAll('.gt-video-vol-slider')).some(sl => document.activeElement === sl);
-            const isFading = this.player.playbackController && this.player.playbackController.isFadingOut;
-            const isScriptMuted = this.player.gt._scriptMuted;
+      vidVol.oninput = () => {
+        const val = parseInt(vidVol.value, 10);
+        this.player.setVideoVolume(val, { save: true, showOsd: false });
+      };
 
-            const lastChangeTime = this.player._volumeChangingLock || 0;
-            const isLocked = (Date.now() - lastChangeTime) < 3000;
+      widget.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const step = e.shiftKey ? 1 : 5;
+          const delta = e.deltaY < 0 ? step : -step;
+          this.player.adjustVideoVolume(delta, { showOsd: true });
+        },
+        { passive: false }
+      );
 
-            // If YouTube muted itself unexpectedly or is 0 while our user didn't mute it:
-            if (actualVol === 0 && !this.player.state.settings.userMuted && !isUserSliding && !isScriptMuted && !isFading && !isLocked) {
-              const restoreVol = this.player.state.settings.videoVolume || 100;
-              this.player.gt.setVideoVolume(restoreVol);
-              return;
-            }
+      widget.append(muteBtn, vidVol, pctEl);
+      container.appendChild(widget);
 
-            if (this.player._targetVolume !== undefined) {
-              if (Math.abs(actualVol - this.player._targetVolume) <= 1) {
-                this.player._targetVolume = undefined;
-              }
-            }
+      if (this.player._volPoll) clearInterval(this.player._volPoll);
 
-            if (actualVol !== this._lastTrackedVolume && !isUserSliding && !isScriptMuted && !isFading && !isLocked && this.player._targetVolume === undefined) {
-              this._lastTrackedVolume = actualVol;
-              document.querySelectorAll('.gt-video-vol-slider').forEach(sl => {
-                sl.value = actualVol;
-              });
+      this.player._volPoll = setInterval(() => {
+        if (this.player.gt && this.player.gt.videoPlayer && this.player.gt.videoPlayer.isReady) {
+          const vp = this.player.gt.videoPlayer;
+          const actualVol = Math.round(vp.getVolume());
 
-              this.player.state.settings.videoVolume = actualVol;
-              this.player.state.settings.userMuted = (actualVol === 0);
-              this.player._saveSettings();
+          const isUserSliding =
+            this._isDraggingVolumeSlider ||
+            Array.from(document.querySelectorAll('.gt-video-vol-slider')).some(
+              (sl) => document.activeElement === sl
+            );
+          const isFading =
+            this.player.playbackController && this.player.playbackController.isFadingOut;
+          const isScriptMuted = this.player.gt._scriptMuted;
+
+          const now = Date.now();
+          const isLocked =
+            now - (this.player._volumeChangingLock || 0) < 2500 ||
+            now - (vp._lastSetVolumeAt || 0) < 2500;
+
+          if (
+            actualVol === 0 &&
+            !this.player.state.settings.userMuted &&
+            !isUserSliding &&
+            !isScriptMuted &&
+            !isFading &&
+            !isLocked
+          ) {
+            const restoreVol = this.player.state.settings.videoVolume || 100;
+            this.player.gt.setVideoVolume(restoreVol);
+            return;
+          }
+
+          if (this.player._targetVolume !== undefined) {
+            if (Math.abs(actualVol - this.player._targetVolume) <= 1) {
+              this.player._targetVolume = undefined;
             }
           }
-        }, 1000);
-      }
+
+          if (
+            actualVol !== this._lastTrackedVolume &&
+            !isUserSliding &&
+            !isScriptMuted &&
+            !isFading &&
+            !isLocked &&
+            this.player._targetVolume === undefined
+          ) {
+            this.player.state.settings.videoVolume = actualVol;
+            this.player.state.settings.userMuted = actualVol === 0;
+            if (actualVol > 0) this.player.state.settings.lastNonZeroVideoVolume = actualVol;
+            this.syncVolumeWidgets(actualVol);
+            this.player._saveSettings();
+          }
+        }
+      }, 1000);
+    }
   _appendSingleTrackControls(container) {
       container.appendChild(
         makeElement('div', {
@@ -404,41 +571,45 @@ class HeaderControlsUI {
     }
 
   buildSplitClefRow() {
-    this.removeSplitClefRow();
+      this.removeSplitClefRow();
 
-    const dialogEl = this.player.videoDialog?.element;
-    const dialogHeader = this.player.videoDialog?.header;
-    if (!dialogEl || !dialogHeader) return;
+      const dialogEl = this.player.videoDialog?.element;
+      const dialogHeader = this.player.videoDialog?.header;
+      if (!dialogEl || !dialogHeader) return;
 
-    const insts = this.player.gt?.instruments?.getAvailableInstruments() || [];
-    const arpOn = window.arpEnabled || false;
+      const row = makeElement('div', {
+        className: 'gt-split-clef-row',
+        style: {
+          display: 'flex',
+          alignItems: 'stretch',
+          justifyContent: 'center',
+          padding: '5px 10px',
+          background: 'linear-gradient(to bottom, #1e1e1e, #181818)',
+          borderTop: '1px solid #333',
+          borderBottom: '1px solid #222',
+          userSelect: 'none',
+          flexShrink: '0',
+          overflow: 'hidden',
+        },
+        onmousedown: (e) => e.stopPropagation(),
+      });
 
-    const row = makeElement('div', {
-      className: 'gt-split-clef-row',
-      style: {
-        display: 'flex',
-        alignItems: 'stretch',
-        justifyContent: 'center',
-        padding: '5px 10px',
-        background: 'linear-gradient(to bottom, #1e1e1e, #181818)',
-        borderTop: '1px solid #333',
-        borderBottom: '1px solid #222',
-        userSelect: 'none',
-        flexShrink: '0',
-        overflow: 'hidden',
-        gap: '40px',
-      },
-      onmousedown: (e) => e.stopPropagation(),
-    });
+      if (typeof PianoPerformanceKit !== 'undefined') {
+        const ctrl = PianoPerformanceKit.fromAardvarkPlayer(this.player);
+        const sharedPanel = PianoPerformanceKit.createTrackAndArpPanel(ctrl, { compact: true });
+        row._perfCleanup = sharedPanel._cleanup;
+        row.appendChild(sharedPanel);
+      } else {
+        const insts = this.player.gt?.instruments?.getAvailableInstruments() || [];
+        const arpOn = window.arpEnabled || false;
+        this._appendBassPanel(row, insts);
+        this._appendArpCenterPanel(row, arpOn);
+        this._appendTreblePanel(row, insts);
+      }
 
-    this._appendBassPanel(row, insts);
-    this._appendArpCenterPanel(row, arpOn);
-    this._appendTreblePanel(row, insts);
-
-    dialogHeader.parentNode.insertBefore(row, dialogHeader.nextSibling);
-    this.player._splitClefRow = row;
-  }
-
+      dialogHeader.parentNode.insertBefore(row, dialogHeader.nextSibling);
+      this.player._splitClefRow = row;
+    }
   _appendBassPanel(row, insts) {
       const bassPanel = makeElement('div', {
         style:
@@ -796,12 +967,12 @@ class HeaderControlsUI {
     }
 
   removeSplitClefRow() {
-    if (this.player._splitClefRow) {
-      this.player._splitClefRow.remove();
-      this.player._splitClefRow = null;
+      if (this.player._splitClefRow) {
+        try { this.player._splitClefRow._perfCleanup?.(); } catch (e) {}
+        this.player._splitClefRow.remove();
+        this.player._splitClefRow = null;
+      }
     }
-  }
-
   _appendTransposeControl(container) {
       container.appendChild(
         makeElement('div', { style: 'width:1px; height:12px; background:#444;' })
@@ -1128,6 +1299,27 @@ class HeaderControlsUI {
   updateTimerBadges() {
       document.querySelectorAll('.gt-sleep-timer-badge').forEach((btn) => {
         this._syncTimerBadgeEl(btn);
+      });
+    }
+
+  syncVolumeWidgets(vol) {
+      const v = Math.max(0, Math.min(100, Math.round(Number(vol) || 0)));
+      this._lastTrackedVolume = v;
+      const icon = v === 0 ? '🔇' : v < 34 ? '🔈' : v < 67 ? '🔉' : '🔊';
+
+      document.querySelectorAll('.gt-vol-widget').forEach((w) => {
+        const sl = w.querySelector('.gt-video-vol-slider');
+        const btn = w.querySelector('.gt-vol-mute-btn');
+        const pct = w.querySelector('.gt-vol-pct');
+        if (sl) {
+          sl.value = String(v);
+          sl.style.setProperty('--vol-pct', `${v}%`);
+        }
+        if (btn) btn.textContent = icon;
+        if (pct) {
+          pct.textContent = `${v}%`;
+          pct.classList.toggle('is-muted', v === 0);
+        }
       });
     }
 }
